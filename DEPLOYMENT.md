@@ -8,7 +8,6 @@
 2. 包含以下文件：
    - `index.html` ✓
    - `api/analyze.js` ✓
-   - `api/face-features.js` ✓
    - `vercel.json` ✓
    - `package.json` ✓
 
@@ -17,7 +16,7 @@
 1. 访问 https://vercel.com
 2. 点击 **"New Project"**
 3. 选择 **"Import Git Repository"**
-4. 授权GitHub，选择你的 `pokefood` 仓库
+4. 授权GitHub，选择你的 `swag.food` 仓库
 
 ### 第3步：设置环境变量
 
@@ -33,7 +32,7 @@
 2. 等待部署完成（通常30秒-2分钟）
 3. 你会看到类似这样的URL：
    ```
-   https://pokefood-xyz123.vercel.app
+   https://swag-food-xyz123.vercel.app
    ```
 
 ### 完成！🎉

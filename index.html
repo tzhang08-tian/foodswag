@@ -1355,11 +1355,6 @@ if (IS_MOBILE) {
   document.body.classList.add('is-mobile');
 }
 
-const PRESET_FACES = [
-  'faces/1.png','faces/2.png','faces/3.png','faces/4.png',
-  'faces/5.png','faces/6.png',
-];
-
 if (window.speechSynthesis) {
   window.speechSynthesis.getVoices();
   window.speechSynthesis.addEventListener('voiceschanged', () => window.speechSynthesis.getVoices());
@@ -1756,15 +1751,8 @@ async function handleFile(file) {
 
   try {
     setStep(1, 'active');
-    const facePromise = loadOnePresetFeatures(
-      PRESET_FACES[Math.floor(Math.random() * PRESET_FACES.length)]
-    );
-    const [data, features] = await Promise.all([
-      analyzeFood(b64, mimeType),
-      facePromise.catch(e => { console.warn('face load failed:', e); return null; }),
-    ]);
+    const data = await analyzeFood(b64, mimeType);
     loadingCodeInject(data);
-    faceFeatures = features;
     setStep(1, 'done');
 
     setStep(2, 'active');
@@ -1910,72 +1898,6 @@ async function analyzeFood(b64, mime) {
   }
 
   return result.data;
-}
-
-// ── Face feature extraction via Backend ───────────────────────────────────
-async function extractFaceFeatures(img) {
-  const c = document.createElement('canvas');
-  const maxDim = 768;
-  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
-  c.width  = Math.round(img.naturalWidth  * scale);
-  c.height = Math.round(img.naturalHeight * scale);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  const b64 = c.toDataURL('image/jpeg', 0.88).split(',')[1];
-
-  try {
-    const response = await fetch(getBackendUrl('/api/face-features'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ b64: b64 })
-    });
-
-    if (!response.ok) {
-      throw new Error(`API error: ${response.status}`);
-    }
-
-    const result = await response.json();
-    return result.data;
-  } catch (error) {
-    console.warn('Face feature extraction failed:', error);
-    // 返回默认值，让应用继续运行
-    return {
-      leftEye: { x: 0.35, y: 0.3, w: 0.12, h: 0.15 },
-      rightEye: { x: 0.65, y: 0.3, w: 0.12, h: 0.15 },
-      nose: { x: 0.5, y: 0.5, w: 0.08, h: 0.12 },
-      mouth: { x: 0.5, y: 0.7, w: 0.2, h: 0.1 }
-    };
-  }
-}
-
-function cropFaceFeatures(img, boxes) {
-  const W = img.naturalWidth, H = img.naturalHeight;
-  const result = {};
-  for (const [name, box] of Object.entries(boxes)) {
-    const sx = Math.max(0, Math.round(box.x * W));
-    const sy = Math.max(0, Math.round(box.y * H));
-    const sw = Math.min(W - sx, Math.round(box.w * W));
-    const sh = Math.min(H - sy, Math.round(box.h * H));
-    if (sw < 4 || sh < 4) continue;
-    const c = document.createElement('canvas');
-    c.width = sw; c.height = sh;
-    c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
-    result[name] = c;
-  }
-  return result;
-}
-
-async function loadOnePresetFeatures(src) {
-  const img = await loadImg(src);
-  const cacheKey = 'cf_boxes_' + src;
-  const cached = localStorage.getItem(cacheKey);
-  let boxes;
-  if (cached) {
-    boxes = JSON.parse(cached);
-  } else {
-    boxes = await extractFaceFeatures(img);
-    try { localStorage.setItem(cacheKey, JSON.stringify(boxes)); } catch (_) {}
-  }
-  return cropFaceFeatures(img, boxes);
 }
 
 // ── Three.js init ─────────────────────────────────────────────────────────
@@ -3977,7 +3899,7 @@ function enterCardView() {
     }
   });
   const copy = document.createElement('div'); copy.className = 'card-ftr-right';
-  copy.textContent = '©2025 CrazyFood'; ftrEl.appendChild(copy);
+  copy.textContent = '©2025 swag.food'; ftrEl.appendChild(copy);
 
   // Capture the current frame as the grayscale background BEFORE moving the canvas
   if (renderer) {

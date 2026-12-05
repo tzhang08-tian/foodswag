@@ -1,210 +1,156 @@
-# PokéFood - 食物AI识别系统
+# swag.food
 
-这是一个用Claude AI识别食物并生成营养信息的网页应用，现在已经配置为使用**后端API**来安全管理API密钥和限制用户调用次数。
+A web app that uses Claude to identify food from a photo and turn it into a collectible 3D card with nutrition information. The Anthropic API key lives on the backend, and each device has a card quota.
 
-## 🎯 功能特性
+## Core idea: a food model built from its nutrients
 
-✅ **安全的API管理** - API密钥存储在后端，不会暴露给用户  
-✅ **用户调用限制** - 每个用户每天最多5次调用  
-✅ **自动用户识别** - 浏览器自动分配唯一用户ID  
-✅ **预设人脸库** - 为识别的食物附加卡通人脸  
-✅ **3D可视化** - 展示食物的3D模型  
+Every card shows a 3D model of the food. Two things make each model unique:
 
----
+- **Shape by food type.** The base model changes with the kind of food. Sweet foods are faceted, vegetables are long and bent, foods made of many pieces become a multi-ball cluster, and everything else becomes a lumpy blob.
+- **One small model per nutrient.** Each nutrient in the analysis (protein, fat, vitamins and so on) generates its own small element, with its own color, geometry and size. These elements are scattered over the surface of the food model in patches, so the more of a nutrient the food has, the more of that colored element you see on it. The nutrient names are shown beside the card so you can match each color to its nutrient.
 
-## 🚀 快速开始
+## Features
 
-### 1. 本地开发
+- Food recognition and nutrition analysis through the Claude API
+- 3D food model whose shape depends on food type, covered with per-nutrient decorations (see above)
+- Spoken commentary for each card
+- Phone-to-desktop photo relay (scan a QR code, shoot on the phone, view the card on the display)
+- Phone card view and a public card gallery
+- Server-side API key and per-device card quota
 
-**安装依赖**
+## Quick start
+
+### Local development
+
 ```bash
 npm install
-```
-
-**启动本地开发服务器**
-```bash
+cp .env.example .env.local   # then add your ANTHROPIC_API_KEY
 npm run dev
 ```
 
-然后打开 `http://localhost:3000`
+Open `http://localhost:3000`.
 
-### 2. 部署到Vercel
+### Deploy to Vercel
 
-Vercel会自动从GitHub部署你的代码。只需：
+1. Push the repository to GitHub.
+2. Import it at [vercel.com](https://vercel.com).
+3. Set the environment variables listed below.
+4. Deploy.
 
-1. 推送代码到GitHub
-2. 在 [Vercel.com](https://vercel.com) 导入GitHub仓库
-3. 设置环境变量：`ANTHROPIC_API_KEY`
-4. 点击"Deploy"
+See [DEPLOYMENT.md](DEPLOYMENT.md) for details.
 
-**设置环境变量：**
+## Environment variables
 
-在Vercel项目设置中添加环境变量：
-- 名称：`ANTHROPIC_API_KEY`
-- 值：你的API密钥（从 https://console.anthropic.com/ 获取）
+| Name | Required | Description |
+|------|----------|-------------|
+| `ANTHROPIC_API_KEY` | Yes | API key from https://console.anthropic.com/ |
+| `CARD_LIMIT` | No | Cards each device may create (default 10) |
+| `UNLIMITED_IDS` | No | Comma-separated device IDs exempt from the quota |
+| `ADMIN_TOKEN` | No | Token required to delete cards from the gallery |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | On Vercel | Upstash / Vercel KV storage (`UPSTASH_REDIS_REST_*` also works). Without it, data is kept in memory, which is fine for local use only |
 
----
-
-## 📁 项目结构
+## Project structure
 
 ```
-pokefood/
-├── index.html              ← 主网页（前端）
+swag.food/
+├── index.html          Main page (desktop / display)
+├── mobile.html         Phone page
+├── gallery.html        Public card gallery
 ├── api/
-│   ├── analyze.js          ← 食物分析API端点（后端）
-│   └── face-features.js    ← 人脸特征检测API端点（后端）
-├── faces/                  ← 预设人脸图片
-├── library/                ← 库文件
-├── package.json            ← 依赖配置
-├── vercel.json             ← Vercel部署配置
-└── .env.local              ← 本地环境变量（不要提交到Git）
+│   ├── analyze.js      Food analysis (calls Claude, enforces the quota)
+│   ├── session.js      Phone-to-desktop photo and card relay
+│   └── cards.js        Public card gallery storage
+├── lib/quota.js        Per-device quota logic
+├── fonts/              Font files
+├── vendor/             Third-party browser libraries (QR code)
+├── library/            Folder for exported card files
+├── test/               Sample image and sample analysis result
+├── local-server.js     Local development server
+├── vercel.json         Vercel configuration
+└── package.json
 ```
 
----
-
-## 🔄 工作流程
+## How it works
 
 ```
-用户上传图片
-    ↓
-前端生成唯一用户ID → 发送到后端
-    ↓
-后端检查用户今天的调用次数
-    ↓
-如果未超过5次 → 调用Anthropic Claude API
-    ↓
-后端返回分析结果 + 剩余调用次数
-    ↓
-前端显示结果并提示用户剩余次数
+User uploads or shoots a photo
+    |
+Browser sends the image and its device ID to POST /api/analyze
+    |
+Backend checks the device's remaining quota
+    |
+Backend calls the Claude API and returns the analysis
+    |
+Frontend builds the 3D card, nutrient decorations and speech
 ```
 
----
+## Card quota
 
-## 📊 调用次数限制
+- Each device may create `CARD_LIMIT` cards (default 10).
+- A card counts only when an analysis succeeds.
+- The device ID is generated in the browser and stored in `localStorage`.
+- The count is kept on the server, so it holds across the phone and the display.
 
-- **每用户每天** 最多5次调用
-- 用户ID存储在浏览器 localStorage（`cf_user_id`）
-- 每天UTC时间 00:00 自动重置
+## API
 
-### 状态消息
+### POST /api/analyze
 
-| 情况 | 显示内容 |
-|------|--------|
-| 剩余3次以上 | （无特殊提示） |
-| 剩余1-2次 | ⚠️ 警告信息 |
-| 剩余0次 | ❌ 错误提示，请明天再试 |
+Request:
 
----
-
-## 🔐 安全特性
-
-✅ **API密钥从不暴露**
-- 密钥只在后端服务器存储
-- 前端通过HTTPS与后端通信
-- 浏览器开发者工具看不到密钥
-
-✅ **请求验证**
-- 每个请求都需要userId
-- 后端验证请求格式
-
-✅ **速率限制**
-- 防止恶意刷API
-
----
-
-## 📝 前端 → 后端 API
-
-### 食物分析
-
-**请求：**
-```javascript
-POST /api/analyze
-
+```json
 {
-  "userId": "user_1234567890",
-  "b64": "base64编码的图片数据",
+  "userId": "device_id",
+  "b64": "base64-encoded image data",
   "mimeType": "image/jpeg"
 }
 ```
 
-**响应（成功）：**
+Success response:
+
 ```json
 {
   "success": true,
   "data": {
     "name": "Apple",
-    "nutrients": { ... },
-    "speeches": [ ... ],
-    "foodPolygon": [ ... ]
-  },
-  "remaining": 3,
-  "resetTime": "2026-08-19T00:00:00.000Z"
-}
-```
-
-**响应（超限）：**
-```json
-{
-  "error": "Rate limit exceeded",
-  "message": "您今天已经调用5次了，请明天再试。",
-  "remaining": 0
-}
-```
-
-### 人脸特征检测
-
-**请求：**
-```javascript
-POST /api/face-features
-
-{
-  "b64": "base64编码的人脸图片"
-}
-```
-
-**响应：**
-```json
-{
-  "success": true,
-  "data": {
-    "leftEye": {"x": 0.35, "y": 0.3, "w": 0.12, "h": 0.15},
-    "rightEye": {"x": 0.65, "y": 0.3, "w": 0.12, "h": 0.15},
-    "nose": {"x": 0.5, "y": 0.5, "w": 0.08, "h": 0.12},
-    "mouth": {"x": 0.5, "y": 0.7, "w": 0.2, "h": 0.1}
+    "nutrients": { },
+    "speeches": [ ],
+    "foodPolygon": [ ]
   }
 }
 ```
 
----
+When the quota is used up, the endpoint returns an error with a message explaining the limit.
 
-## 🐛 故障排除
+### /api/session
 
-### 问题：本地开发时出现 "Cannot find module" 错误
+Relays a photo from the phone to the desktop, and the finished card back to the phone. Sessions expire after 10 minutes.
 
-**解决：** 运行 `npm install`
+- `POST { id, image }`: phone uploads a photo
+- `GET ?id=...`: desktop collects the photo (one-shot)
+- `POST { id, result }`: desktop sends the finished card back
+- `GET ?id=...&kind=result`: phone collects the card
 
-### 问题：Vercel 部署失败
+### /api/cards
 
-**检查：**
-1. 是否设置了 `ANTHROPIC_API_KEY` 环境变量？
-2. API密钥是否有效？
-3. GitHub仓库是否公开或Vercel有权限访问？
+Public card gallery.
 
-### 问题：每次都说"调用限制已超"
+- `POST { image, foodName, calories }`: store a finished card
+- `GET ?limit=&before=`: list cards, newest first
+- `GET ?id=...&img=1`: fetch a card image
+- `DELETE ?id=...`: delete a card (admin only, `Authorization: Bearer <ADMIN_TOKEN>`)
 
-**说明：** 这是正常的。每个用户（由localStorage中的userId识别）每天UTC 00:00前只能调用5次。
+## Troubleshooting
 
----
+**"Cannot find module" locally**: run `npm install`.
 
-## 📞 技术支持
+**Vercel deployment fails**: check that `ANTHROPIC_API_KEY` is set and valid, and that Vercel has access to the repository.
 
-如有问题，请检查：
-- 浏览器开发者工具的 Network 标签（查看API请求）
-- 浏览器开发者工具的 Console 标签（查看错误信息）
-- 浏览器 Application → LocalStorage → cf_user_id （查看用户ID）
+**Quota or session data disappears on Vercel**: serverless instances do not share memory. Configure KV storage (see environment variables).
 
----
+**Quota message appears right away**: the quota is tied to the device ID in `localStorage`. Clearing site data creates a new ID, and `UNLIMITED_IDS` can exempt a test device.
 
-## 📜 许可证
+When debugging, use the browser Network tab for API requests and the Console tab for errors.
+
+## License
 
 MIT

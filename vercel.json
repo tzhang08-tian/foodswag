@@ -6,10 +6,6 @@
       "use": "@vercel/static"
     },
     {
-      "src": "faces/**/*",
-      "use": "@vercel/static"
-    },
-    {
       "src": "mobile.html",
       "use": "@vercel/static"
     },
@@ -46,10 +42,6 @@
     {
       "src": "/api/cards",
       "dest": "/api/cards.js"
-    },
-    {
-      "src": "/api/face-features",
-      "dest": "/api/face-features.js"
     },
     {
       "handle": "filesystem"

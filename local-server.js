@@ -39,7 +39,6 @@ app.use(express.static(projectRoot));
 
 async function loadApiRoutes() {
   const { default: analyzeHandler } = await import('./api/analyze.js');
-  const { default: faceHandler } = await import('./api/face-features.js');
   const { default: sessionHandler } = await import('./api/session.js');
   const { default: cardsHandler } = await import('./api/cards.js');
 
@@ -48,15 +47,6 @@ async function loadApiRoutes() {
       await analyzeHandler(req, res);
     } catch (error) {
       console.error('Error in /api/analyze:', error);
-      if (!res.headersSent) res.status(500).json({ error: error.message });
-    }
-  });
-
-  app.all('/api/face-features', async (req, res) => {
-    try {
-      await faceHandler(req, res);
-    } catch (error) {
-      console.error('Error in /api/face-features:', error);
       if (!res.headersSent) res.status(500).json({ error: error.message });
     }
   });

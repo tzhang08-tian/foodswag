@@ -134,14 +134,14 @@ if (sid) waitForCard();
 document.getElementById('save-btn').addEventListener('click', async () => {
   try {
     const blob = await (await fetch(cardUrl)).blob();
-    const file = new File([blob], 'pokefood-card.jpg', { type: blob.type || 'image/jpeg' });
+    const file = new File([blob], 'swag-food-card.jpg', { type: blob.type || 'image/jpeg' });
     // iOS / Android share sheet → "Save Image" puts it straight into the photo library
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ files: [file] });
       return;
     }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'pokefood-card.jpg';
+    a.href = URL.createObjectURL(blob); a.download = 'swag-food-card.jpg';
     document.body.appendChild(a); a.click(); a.remove();
   } catch (e) {
     if (e.name !== 'AbortError') say('Could not save — press and hold the card and choose “Save Image”.', true);

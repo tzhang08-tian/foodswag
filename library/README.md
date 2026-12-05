@@ -1,4 +1,4 @@
-# CrazyFood Card Library
+# swag.food Card Library
 
 Card data is persisted in `localStorage` under the key `crazyfood_library`.
 
